@@ -450,6 +450,27 @@ class DemoTiebaApi implements TiebaApi, TiebaChatApi, TiebaNotificationApi {
         firstPostContent: seed.posts.first.parts,
       );
 
+  TiebaThreadInfo _replyThreadInfo(_ThreadSeed seed, int postIndex) {
+    final _PostSeed reply = seed.posts[postIndex];
+    return TiebaThreadInfo(
+      id: seed.tid,
+      title: '回复：${seed.title}',
+      fname: seed.forumName,
+      createTime: _unixAgo(seed.createdAgo + Duration(minutes: postIndex * 4)),
+      lastTimeInt: _unixAgo(seed.lastReplyAgo),
+      viewNum: '${seed.views}',
+      replyNum: '${seed.replies}',
+      agreeNum: '${reply.agree}',
+      disagreeNum: '${reply.disagree}',
+      isTop: false,
+      isReply: true,
+      originTitle: seed.title,
+      replyPostId: _postId(seed, postIndex),
+      author: reply.author.author(),
+      firstPostContent: reply.parts,
+    );
+  }
+
   TiebaForumHeader _forumHeader(_ForumSeed forum) {
     final LikeForumInfo? liked = _likes[forum.fid];
     return TiebaForumHeader(
@@ -977,11 +998,14 @@ class DemoTiebaApi implements TiebaApi, TiebaChatApi, TiebaNotificationApi {
     final int start = (page - 1) * pageSize;
     final int end = math.min(start + pageSize, pool.length);
     if (start >= pool.length) return const RecommendPage(threads: []);
+    final List<_ThreadSeed> slice =
+        pool.sublist(math.min(start, pool.length), end);
     return RecommendPage(
       threads: <TiebaThreadInfo>[
-        for (final _ThreadSeed seed
-            in pool.sublist(math.min(start, pool.length), end))
-          _threadInfo(seed),
+        for (int i = 0; i < slice.length; i++)
+          (start + i) % 5 == 1 && slice[i].posts.length > 1
+              ? _replyThreadInfo(slice[i], 1)
+              : _threadInfo(slice[i]),
       ],
     );
   }

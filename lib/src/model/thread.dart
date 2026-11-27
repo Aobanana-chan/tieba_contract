@@ -44,11 +44,26 @@ class TiebaThreadInfo {
   /// 是否置顶。
   bool isTop;
 
+  /// 是否为「回复动态」卡片。
+  bool isReply;
+
+  /// 回复动态对应的原帖纯标题（不含「回复：」前缀）。普通帖子为空串。
+  String originTitle;
+
+  /// 回复楼层 pid，用于从回复动态定位；缺失时打开原帖。
+  String? replyPostId;
+
   /// 作者。
   TiebaAuthor author;
 
   /// 一楼内容段（列表卡片摘要用）。
   List<TiebaPostContent> firstPostContent;
+
+  static final RegExp _replyPrefix = RegExp(r'^回复\s*[:：]\s*');
+
+  /// 剥离回复动态外层标题自带的「回复：」前缀。
+  static String stripReplyPrefix(String title) =>
+      title.trim().replaceFirst(_replyPrefix, '').trim();
 
   TiebaThreadInfo({
     required this.id,
@@ -61,6 +76,9 @@ class TiebaThreadInfo {
     required this.agreeNum,
     required this.disagreeNum,
     required this.isTop,
+    this.isReply = false,
+    this.originTitle = '',
+    this.replyPostId,
     required this.author,
     required this.firstPostContent,
   });

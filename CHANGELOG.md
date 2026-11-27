@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- `TiebaThreadInfo` 新增回复动态标记、原帖标题及可选的回复楼层 ID。
+- 演示推荐流提供可定位到回复楼层的卡片。
+
 ## 1.2.0
 
 - `TiebaImageContent` 新增可选字段 `animated`，支持后端显式标记动图。
