@@ -895,6 +895,8 @@ class DemoTiebaApi implements TiebaApi, TiebaChatApi, TiebaNotificationApi {
     }
     final int start = (page - 1) * pageSize;
     final int end = math.min(start + pageSize, selected.length);
+    final int totalPage =
+        selected.isEmpty ? 1 : (selected.length - 1) ~/ pageSize + 1;
     final List<TiebaThreadPagePost> posts = <TiebaThreadPagePost>[
       for (final MapEntry<int, _PostSeed> entry
           in selected.sublist(math.min(start, selected.length), end))
@@ -913,6 +915,7 @@ class DemoTiebaApi implements TiebaApi, TiebaChatApi, TiebaNotificationApi {
       posts: posts,
       page: TiebaPageInfo(
         currentPage: page,
+        totalPage: totalPage,
         hasMore: end < selected.length,
         hasPrev: page > 1,
       ),
@@ -969,6 +972,8 @@ class DemoTiebaApi implements TiebaApi, TiebaChatApi, TiebaNotificationApi {
     final int pageSize = rn < 1 ? 20 : rn;
     final int start = (page - 1) * pageSize;
     final int end = math.min(start + pageSize, ordered.length);
+    final int totalPage =
+        ordered.isEmpty ? 1 : (ordered.length - 1) ~/ pageSize + 1;
     return ForumPage(
       threads: <TiebaThreadInfo>[
         for (final _ThreadSeed seed
@@ -978,6 +983,7 @@ class DemoTiebaApi implements TiebaApi, TiebaChatApi, TiebaNotificationApi {
       forum: _forumHeader(forum),
       page: TiebaPageInfo(
         currentPage: page,
+        totalPage: totalPage,
         hasMore: end < ordered.length,
         hasPrev: page > 1,
       ),
@@ -1043,7 +1049,8 @@ class DemoTiebaApi implements TiebaApi, TiebaChatApi, TiebaNotificationApi {
     return InnerFloor(
       post: post,
       subposts: post.subPostList,
-      page: TiebaPageInfo(currentPage: pn, hasMore: false, hasPrev: false),
+      page: TiebaPageInfo(
+          currentPage: pn, totalPage: 1, hasMore: false, hasPrev: false),
       thread: TiebaThreadData(
         agreeType: '0',
         authorUid: seed.author.uid,

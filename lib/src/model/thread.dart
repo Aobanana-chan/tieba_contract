@@ -8,10 +8,13 @@ import 'common.dart';
 import 'content.dart';
 import 'poll.dart';
 
-/// 分页信息（界面只关心这三项）。
+/// 分页信息（当前页码、总页数及前后页标记）。
 class TiebaPageInfo {
   /// 当前页码。
   final int currentPage;
+
+  /// 总页数；未知或未下发时为 `null`。
+  final int? totalPage;
 
   /// 是否还有下一页 / 上一页。
   final bool hasMore;
@@ -19,6 +22,7 @@ class TiebaPageInfo {
 
   const TiebaPageInfo({
     required this.currentPage,
+    this.totalPage,
     required this.hasMore,
     required this.hasPrev,
   });
