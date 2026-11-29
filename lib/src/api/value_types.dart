@@ -59,6 +59,16 @@ class MyUserData {
   });
 }
 
+/// 上传图片时使用的水印类型（`pic_water_type`）。
+enum ImageWatermark {
+  forumName(2),
+  none(3);
+
+  const ImageWatermark(this.wireValue);
+
+  final int wireValue;
+}
+
 /// 待上传图片；[path] 指向宿主提供的本地文件。
 class UploadFile {
   /// 本地文件路径。
@@ -74,6 +84,8 @@ class UploadFile {
   /// 文件字节数；为空时由实现方读取文件获取。
   final int? size;
 
+  final ImageWatermark watermark;
+
   /// 实际图片字节的发送进度（不含 multipart 开销）。
   final void Function(int sent, int total)? onProgress;
 
@@ -83,6 +95,7 @@ class UploadFile {
     required this.height,
     required this.resourceId,
     this.size,
+    this.watermark = ImageWatermark.forumName,
     this.onProgress,
   });
 }
