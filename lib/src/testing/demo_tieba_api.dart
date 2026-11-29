@@ -20,7 +20,12 @@ part 'demo_chat.dart';
 ///
 /// 同时实现可选的 [TiebaChatApi]，用内存状态机演示私信会话、发送、
 /// 未读与已读，不模拟真实 socket 帧。
-class DemoTiebaApi implements TiebaApi, TiebaChatApi, TiebaNotificationApi {
+class DemoTiebaApi
+    implements
+        TiebaApi,
+        TiebaChatApi,
+        TiebaNotificationApi,
+        TiebaReportRecordApi {
   DemoTiebaApi({
     this.loggedIn = true,
     this.latency = const Duration(milliseconds: 120),
@@ -1803,6 +1808,59 @@ class DemoTiebaApi implements TiebaApi, TiebaChatApi, TiebaNotificationApi {
       TiebaReportForm form, TiebaReportInput input) async {
     await _wait();
     _requireLogin();
+    _ensureReportRecordsSeeded();
+    final String id =
+        '902817465192839${(_reportRecordsProcessing.length + 1000).toString().padLeft(4, '0')}';
+    final TiebaReportObjectType objectType = switch (form.objectType) {
+      1 || 3 when form.threadId.isNotEmpty && form.postId.isEmpty =>
+        TiebaReportObjectType.thread,
+      5 => TiebaReportObjectType.user,
+      _ when form.postId.isNotEmpty => TiebaReportObjectType.reply,
+      _ => TiebaReportObjectType.user,
+    };
+    _reportRecordsProcessing.insert(
+      0,
+      _DemoReportEntry(
+        record: TiebaReportRecord(
+          complaintId: id,
+          objectType: objectType,
+          rawObjectType: objectType.code,
+          complaintTime: DateTime.now(),
+          complaintReason: input.reason.title,
+          complaintResult: 0,
+          complaintedUserName: '被举报用户',
+          complaintedAvatar: _demoAvatars[0],
+          content: <TiebaReportRecordSegment>[
+            if (input.detail.trim().isNotEmpty)
+              TiebaReportRecordSegment(
+                type: TiebaReportSegmentType.text,
+                text: input.detail.trim(),
+              ),
+          ],
+          contentPic: input.imageUrls.isNotEmpty ? input.imageUrls.first : '',
+        ),
+        progress: TiebaReportProgress(
+          stateIconType: TiebaReportProgressIconType.processing,
+          rawStateIconType: 1,
+          stateTitle: '举报已受理，正在核实中',
+          stateDesc: '我们已收到你的举报反馈，审核团队将在核实相关内容后在此更新处理结果，请耐心等待。',
+          complaintId: id,
+          objectType: objectType,
+          rawObjectType: objectType.code,
+          objectTypeText: objectType.label,
+          complaintTime: DateTime.now(),
+          complaintReason: input.reason.title,
+          complaintedUserName: '被举报用户',
+          content: <TiebaReportRecordSegment>[
+            if (input.detail.trim().isNotEmpty)
+              TiebaReportRecordSegment(
+                type: TiebaReportSegmentType.text,
+                text: input.detail.trim(),
+              ),
+          ],
+        ),
+      ),
+    );
     _host?.onMessage?.call('举报已提交，我们会尽快处理');
   }
 
@@ -1833,6 +1891,424 @@ class DemoTiebaApi implements TiebaApi, TiebaChatApi, TiebaNotificationApi {
     await _wait();
     _requireLogin();
     _host?.onMessage?.call('设置已保存');
+  }
+
+  // ── 举报记录与处理进度 ──────────────────────────────────────────────────
+
+  bool _reportRecordsSeeded = false;
+  final List<_DemoReportEntry> _reportRecordsAccepted = <_DemoReportEntry>[];
+  final List<_DemoReportEntry> _reportRecordsProcessing = <_DemoReportEntry>[];
+
+  void _ensureReportRecordsSeeded() {
+    if (_reportRecordsSeeded) return;
+    _reportRecordsSeeded = true;
+    final DateTime now = DateTime.now();
+
+    _reportRecordsProcessing.addAll(<_DemoReportEntry>[
+      _DemoReportEntry(
+        record: TiebaReportRecord(
+          complaintId: '9028174651928388904',
+          objectType: TiebaReportObjectType.reply,
+          rawObjectType: 2,
+          complaintTime: now.subtract(const Duration(minutes: 42)),
+          complaintReason: '引战挑衅 / 违规外链',
+          complaintResult: 0,
+          complaintedUserName: _personas[1].name,
+          complaintedAvatar: _personas[1].avatar,
+          content: const <TiebaReportRecordSegment>[
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.text,
+              text: '大家别信楼主的，点击我主页链接看真实情况 ',
+            ),
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.image,
+              text: '[图片]',
+            ),
+          ],
+        ),
+        progress: TiebaReportProgress(
+          stateIconType: TiebaReportProgressIconType.processing,
+          rawStateIconType: 1,
+          stateTitle: '举报已受理，正在核实中',
+          stateDesc: '我们已收到你的举报反馈，审核团队将在核实相关内容后在此更新处理结果，请耐心等待。',
+          complaintId: '9028174651928388904',
+          objectType: TiebaReportObjectType.reply,
+          rawObjectType: 2,
+          objectTypeText: '回复贴',
+          complaintTime: now.subtract(const Duration(minutes: 42)),
+          complaintReason: '引战挑衅 / 违规外链',
+          complaintedUserName: _personas[1].name,
+          content: const <TiebaReportRecordSegment>[
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.text,
+              text: '大家别信楼主的，点击我主页链接看真实情况 ',
+            ),
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.image,
+              text: '[图片]',
+            ),
+          ],
+          faq: const TiebaReportFaq(
+            title: '审核进度说明',
+            list: <TiebaReportFaqItem>[
+              TiebaReportFaqItem(
+                question: '一般需要多久完成受理？',
+                answer: '多数举报会在 24 小时内完成初审；涉及多楼层上下文核查或人工复核时可能略有延长。',
+              ),
+              TiebaReportFaqItem(
+                question: '受理中可以重复提交吗？',
+                answer: '同一内容的举报无需重复提交，重复举报不会加快审核队列。',
+              ),
+            ],
+          ),
+        ),
+      ),
+      _DemoReportEntry(
+        record: TiebaReportRecord(
+          complaintId: '9028174651928387122',
+          objectType: TiebaReportObjectType.thread,
+          rawObjectType: 1,
+          complaintTime: now.subtract(const Duration(hours: 3, minutes: 15)),
+          complaintReason: '恶意刷屏灌水',
+          complaintResult: 0,
+          complaintedUserName: _personas[3].name,
+          complaintedAvatar: _personas[3].avatar,
+          content: const <TiebaReportRecordSegment>[
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.text,
+              text: '十五字十五字十五字十五字十五字 ',
+            ),
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.emoticon,
+              text: '[滑稽]',
+            ),
+          ],
+        ),
+        progress: TiebaReportProgress(
+          stateIconType: TiebaReportProgressIconType.processing,
+          rawStateIconType: 1,
+          stateTitle: '举报已受理，排队审核中',
+          stateDesc: '系统已记录该主题贴的举报信息，处理完成后将同步至「已受理」列表。',
+          complaintId: '9028174651928387122',
+          objectType: TiebaReportObjectType.thread,
+          rawObjectType: 1,
+          objectTypeText: '主题贴',
+          complaintTime: now.subtract(const Duration(hours: 3, minutes: 15)),
+          complaintReason: '恶意刷屏灌水',
+          complaintedUserName: _personas[3].name,
+          content: const <TiebaReportRecordSegment>[
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.text,
+              text: '十五字十五字十五字十五字十五字 ',
+            ),
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.emoticon,
+              text: '[滑稽]',
+            ),
+          ],
+        ),
+      ),
+    ]);
+
+    final List<_DemoReportEntry> baseAccepted = <_DemoReportEntry>[
+      _DemoReportEntry(
+        record: TiebaReportRecord(
+          complaintId: '9028174651928374651',
+          objectType: TiebaReportObjectType.thread,
+          rawObjectType: 1,
+          complaintTime: now.subtract(const Duration(hours: 2)),
+          complaintReason: '发布垃圾广告信息',
+          complaintResult: 1,
+          complaintedUserName: '某号商小助手',
+          complaintedAvatar: _personas[0].avatar,
+          content: const <TiebaReportRecordSegment>[
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.text,
+              text: '出各类闲置账号，联系秒发货 ',
+            ),
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.emoticon,
+              text: '[滑稽]',
+            ),
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.image,
+              text: '[图片]',
+            ),
+          ],
+        ),
+        progress: TiebaReportProgress(
+          stateIconType: TiebaReportProgressIconType.completed,
+          rawStateIconType: 2,
+          stateTitle: '举报已处理完成',
+          stateDesc: '感谢你对社区氛围的维护，我们已核实相关内容并按社区规则完成处理。',
+          complaintId: '9028174651928374651',
+          objectType: TiebaReportObjectType.thread,
+          rawObjectType: 1,
+          objectTypeText: '主题贴',
+          complaintTime: now.subtract(const Duration(hours: 2)),
+          complaintReason: '发布垃圾广告信息',
+          complaintedUserName: '某号商小助手',
+          content: const <TiebaReportRecordSegment>[
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.text,
+              text: '出各类闲置账号，联系秒发货 ',
+            ),
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.emoticon,
+              text: '[滑稽]',
+            ),
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.image,
+              text: '[图片]',
+            ),
+          ],
+          faq: const TiebaReportFaq(
+            title: '处理说明与常见问题',
+            list: <TiebaReportFaqItem>[
+              TiebaReportFaqItem(
+                question: '为什么结果页不展示对方的具体处罚天数？',
+                answer: '基于社区规则策略，进度页仅反馈审核受理结论，不对外展示被举报账号的具体处罚明细。',
+              ),
+            ],
+          ),
+        ),
+      ),
+      _DemoReportEntry(
+        record: TiebaReportRecord(
+          complaintId: '9028174651928374108',
+          objectType: TiebaReportObjectType.reply,
+          rawObjectType: 2,
+          complaintTime: now.subtract(const Duration(days: 1, hours: 3)),
+          complaintReason: '人身攻击 / 不友善言论',
+          complaintResult: 0,
+          complaintedUserName: _personas[2].name,
+          complaintedAvatar: _personas[2].avatar,
+          content: const <TiebaReportRecordSegment>[
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.text,
+              text: '这楼里回复确实太急了，但按上下文看不算人身攻击吧？',
+            ),
+          ],
+        ),
+        progress: TiebaReportProgress(
+          stateIconType: TiebaReportProgressIconType.completed,
+          rawStateIconType: 2,
+          stateTitle: '已完成复核，暂未判定违规',
+          stateDesc: '经人工结合上下文核查，该内容暂未达到社区违规处置标准，感谢你的关注与反馈。',
+          complaintId: '9028174651928374108',
+          objectType: TiebaReportObjectType.reply,
+          rawObjectType: 2,
+          objectTypeText: '回复贴',
+          complaintTime: now.subtract(const Duration(days: 1, hours: 3)),
+          complaintReason: '人身攻击 / 不友善言论',
+          complaintedUserName: _personas[2].name,
+          content: const <TiebaReportRecordSegment>[
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.text,
+              text: '这楼里回复确实太急了，但按上下文看不算人身攻击吧？',
+            ),
+          ],
+        ),
+      ),
+      _DemoReportEntry(
+        record: TiebaReportRecord(
+          complaintId: '9028174651928373880',
+          objectType: TiebaReportObjectType.user,
+          rawObjectType: 3,
+          complaintTime: now.subtract(const Duration(days: 3)),
+          complaintReason: '头像或昵称含违规引流信息',
+          complaintResult: 1,
+          complaintedUserName: '低价代充V_9981',
+          complaintedAvatar: _personas[4].avatar,
+        ),
+        progress: TiebaReportProgress(
+          stateIconType: TiebaReportProgressIconType.completed,
+          rawStateIconType: 2,
+          stateTitle: '举报已处理完成',
+          stateDesc: '已核实该用户资料存在违规信息，并按规范完成处置。',
+          complaintId: '9028174651928373880',
+          objectType: TiebaReportObjectType.user,
+          rawObjectType: 3,
+          objectTypeText: '用户',
+          complaintTime: now.subtract(const Duration(days: 3)),
+          complaintReason: '头像或昵称含违规引流信息',
+          complaintedUserName: '低价代充V_9981',
+        ),
+      ),
+      _DemoReportEntry(
+        record: TiebaReportRecord(
+          complaintId: '9028174651928372194',
+          objectType: TiebaReportObjectType.thread,
+          rawObjectType: 1,
+          complaintTime: now.subtract(const Duration(days: 5)),
+          complaintReason: '搬运侵权 / 虚假标题党视频',
+          complaintResult: 1,
+          complaintedUserName: '剪辑搬运号77',
+          complaintedAvatar: _personas[5].avatar,
+          content: const <TiebaReportRecordSegment>[
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.text,
+              text: '震惊！刚刚发布的绝密消息居然是这个……',
+            ),
+          ],
+          isVideoThread: true,
+        ),
+        progress: TiebaReportProgress(
+          stateIconType: TiebaReportProgressIconType.completed,
+          rawStateIconType: 2,
+          stateTitle: '举报已处理完成',
+          stateDesc: '相关视频主题贴已按社区规则核实处置，感谢协助维护吧内秩序。',
+          complaintId: '9028174651928372194',
+          objectType: TiebaReportObjectType.thread,
+          rawObjectType: 1,
+          objectTypeText: '主题贴',
+          complaintTime: now.subtract(const Duration(days: 5)),
+          complaintReason: '搬运侵权 / 虚假标题党视频',
+          complaintedUserName: '剪辑搬运号77',
+          content: const <TiebaReportRecordSegment>[
+            TiebaReportRecordSegment(
+              type: TiebaReportSegmentType.text,
+              text: '震惊！刚刚发布的绝密消息居然是这个……',
+            ),
+          ],
+        ),
+      ),
+      _DemoReportEntry(
+        record: TiebaReportRecord(
+          complaintId: '9028174651928370012',
+          objectType: TiebaReportObjectType.groupMessage,
+          rawObjectType: 5,
+          complaintTime: now.subtract(const Duration(days: 8)),
+          complaintReason: '群聊内刷屏骚扰',
+          complaintResult: 1,
+          complaintedUserName: '群内刷屏机器人',
+          complaintedAvatar: _personas[6].avatar,
+        ),
+        progress: TiebaReportProgress(
+          stateIconType: TiebaReportProgressIconType.completed,
+          rawStateIconType: 2,
+          stateTitle: '举报已处理完成',
+          stateDesc: '已针对该群聊消息举报完成核查处理。',
+          complaintId: '9028174651928370012',
+          objectType: TiebaReportObjectType.groupMessage,
+          rawObjectType: 5,
+          objectTypeText: '群聊消息',
+          complaintTime: now.subtract(const Duration(days: 8)),
+          complaintReason: '群聊内刷屏骚扰',
+          complaintedUserName: '群内刷屏机器人',
+        ),
+      ),
+    ];
+
+    _reportRecordsAccepted.addAll(baseAccepted);
+    for (int i = 0; i < 18; i++) {
+      final int seq = 902817465192836000 + (18 - i) * 113;
+      final String cid = '$seq';
+      final _Persona targetUser = _personas[(i + 2) % _personas.length];
+      final TiebaReportObjectType objType = i % 5 == 0
+          ? TiebaReportObjectType.userContent
+          : (i.isEven
+              ? TiebaReportObjectType.thread
+              : TiebaReportObjectType.reply);
+      final DateTime at = now.subtract(Duration(days: 10 + i * 2));
+      final bool ok = i % 3 != 1;
+      final String reason = i % 3 == 0
+          ? '广告或垃圾信息'
+          : (i % 3 == 1 ? '恶意引战 / 刷屏' : '抄袭或搬运未授权内容');
+      final List<TiebaReportRecordSegment> segs = objType.showsContentOnProgress
+          ? <TiebaReportRecordSegment>[
+              TiebaReportRecordSegment(
+                type: TiebaReportSegmentType.text,
+                text: '历史举报归档样本 #${i + 6}：相关内容摘要片段预览。',
+              ),
+            ]
+          : const <TiebaReportRecordSegment>[];
+      _reportRecordsAccepted.add(
+        _DemoReportEntry(
+          record: TiebaReportRecord(
+            complaintId: cid,
+            objectType: objType,
+            rawObjectType: objType.code,
+            complaintTime: at,
+            complaintReason: reason,
+            complaintResult: ok ? 1 : 0,
+            complaintedUserName: targetUser.name,
+            complaintedAvatar: targetUser.avatar,
+            content: segs,
+          ),
+          progress: TiebaReportProgress(
+            stateIconType: TiebaReportProgressIconType.completed,
+            rawStateIconType: 2,
+            stateTitle: ok ? '举报已处理完成' : '已完成复核，暂未判定违规',
+            stateDesc: ok
+                ? '感谢你对社区氛围的维护，我们已核实相关内容并按规则处理。'
+                : '经人工结合上下文核查，该内容暂未达到社区违规处置标准。',
+            complaintId: cid,
+            objectType: objType,
+            rawObjectType: objType.code,
+            objectTypeText: objType.label,
+            complaintTime: at,
+            complaintReason: reason,
+            complaintedUserName: targetUser.name,
+            content: segs,
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<TiebaReportRecordPage> getReportRecords({
+    required TiebaReportRecordTab tab,
+    int pn = 1,
+    int rn = 20,
+  }) async {
+    await _wait();
+    if (!loggedIn) {
+      return const TiebaReportRecordPage(
+        records: <TiebaReportRecord>[],
+        total: 0,
+        userId: '0',
+      );
+    }
+    _ensureReportRecordsSeeded();
+    final List<_DemoReportEntry> pool = tab == TiebaReportRecordTab.accepted
+        ? _reportRecordsAccepted
+        : _reportRecordsProcessing;
+    final int safePn = pn < 1 ? 1 : pn;
+    final int safeRn = rn < 1 ? 20 : rn;
+    final int start = (safePn - 1) * safeRn;
+    if (start >= pool.length) {
+      return TiebaReportRecordPage(
+        records: const <TiebaReportRecord>[],
+        total: pool.length,
+        userId: _me.uid,
+      );
+    }
+    final int end = math.min(start + safeRn, pool.length);
+    return TiebaReportRecordPage(
+      records: <TiebaReportRecord>[
+        for (int i = start; i < end; i++) pool[i].record,
+      ],
+      total: pool.length,
+      userId: _me.uid,
+    );
+  }
+
+  @override
+  Future<TiebaReportProgress> getReportProgress(String complaintId) async {
+    await _wait();
+    _requireLogin();
+    _ensureReportRecordsSeeded();
+    for (final _DemoReportEntry entry in <_DemoReportEntry>[
+      ..._reportRecordsProcessing,
+      ..._reportRecordsAccepted,
+    ]) {
+      if (entry.record.complaintId == complaintId) {
+        return entry.progress;
+      }
+    }
+    throw _error('210009 系统错误');
   }
 
   // ── 私信 ────────────────────────────────────────────────────────────────
@@ -2443,3 +2919,13 @@ const List<String> _photoKeys = <String>[
   'books',
   'rain',
 ];
+
+class _DemoReportEntry {
+  const _DemoReportEntry({
+    required this.record,
+    required this.progress,
+  });
+
+  final TiebaReportRecord record;
+  final TiebaReportProgress progress;
+}
