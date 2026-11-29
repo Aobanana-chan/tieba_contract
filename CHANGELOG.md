@@ -7,6 +7,7 @@
 - 演示推荐流提供可定位到回复楼层的卡片。
 - 新增举报记录与进度模型：`TiebaReportRecordTab`、`TiebaReportObjectType`、`TiebaReportSegmentType`、`TiebaReportRecordSegment`、`TiebaReportRecord`、`TiebaReportRecordPage`、`TiebaReportProgressIconType`、`TiebaReportFaqItem`、`TiebaReportFaq`、`TiebaReportProgress`。
 - 新增可选接口 `TiebaReportRecordApi`（`getReportRecords` / `getReportProgress`），不改变 `TiebaApi` 的抽象成员；`DemoTiebaApi` 同步实现该接口并提供多页与多类型演示数据。
+- 新增图片上传水印枚举 `ImageWatermark`，`UploadFile` 新增可选字段 `watermark`（默认 `ImageWatermark.forumName`）。
 
 ## 1.2.0
 
